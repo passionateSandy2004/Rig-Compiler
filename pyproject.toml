@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bytes-first-compiler"
+version = "0.1.0"
+description = "Compiles a model's attention code into a verified, tuned Triton decode kernel by minimising bytes moved."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+dependencies = [
+  "torch>=2.10",
+  "transformers>=5.5.3,<5.6",
+  "numpy>=2.2",
+  "huggingface_hub",
+  "packaging",
+  "triton>=3.6; sys_platform != 'win32'",
+  "triton-windows>=3.6; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+aiec = "bytesfirst.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bytesfirst = ["tested_models.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

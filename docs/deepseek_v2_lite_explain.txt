@@ -1,0 +1,188 @@
+GPU description: {"name": "NVIDIA GeForce RTX 3050 Laptop GPU", "sms": 16, "smem_per_sm": 101376, "regs_per_sm": 262144, "hbm_bw": 166018995948.85364, "tc_flops": 11407252354217.924, "tc_flops_bf16": 11407252354217.924, "tc_flops_fp32": 5588693990671.932, "fma_flops": 5053378463061.589, "min_dot": 16, "vendor": "nvidia", "total_memory_gb": 4.3, "measured": "hbm_bw: 64 MiB copy; tc_flops_*: Triton tl.dot chain (fp32 = TF32 tensor cores, Triton default); fma_flops: fp32 FMA chain", "occ_warps_tc": 24, "occupancy_note": "occ_warps_tc fitted by occupancy_fit.py on 18 measured autotune lists (occ_warps_mem, wave_s: fit chose none)", "note": "description loaded from gpu_desc.json (measured earlier on this GPU by this script)"}
+IR: [{"node": "kv_b_proj", "features": 128}, {"node": "kv_a_proj_with_mqa_pos", "features": 64}] {'node': 'kv_b_proj_2', 'features': 128}
+plan: {'kv_a_layernorm_nonlinear': 512, 'kv_a_proj_with_mqa_pos': 64} ['((q_t0_h0 @ W_kv_b_proj_0_0) @ cache[j])', '(q_t1_h0 @ cache[j])']
+
+====================================================================================================
+1. TRACE: the ops the library's own attention code ran for one decode step (51 recorded)
+====================================================================================================
+   (only ops whose output carries the hidden state; module path, op, output shape)
+     0  q_proj                       linear                       -> 1x5x3072
+     1  -                            view                         -> 1x5x16x192
+     2  -                            transpose                    -> 1x16x5x192
+     3  -                            split                        -> (1x16x5x128, 1x16x5x64)
+     4  kv_a_proj_with_mqa           linear                       -> 1x5x576
+     5  -                            split                        -> (1x5x512, 1x5x64)
+     6  kv_a_layernorm               to                           -> 1x5x512
+     7  kv_a_layernorm               pow                          -> 1x5x512
+     8  kv_a_layernorm               mean                         -> 1x5x1
+     9  kv_a_layernorm               add                          -> 1x5x1
+    10  kv_a_layernorm               rsqrt                        -> 1x5x1
+    11  kv_a_layernorm               mul                          -> 1x5x512
+    12  kv_a_layernorm               to                           -> 1x5x512
+    13  kv_a_layernorm               mul                          -> 1x5x512
+    14  kv_b_proj                    linear                       -> 1x5x4096
+    15  -                            view                         -> 1x5x16x256
+    16  -                            transpose                    -> 1x16x5x256
+    17  -                            split                        -> (1x16x5x128, 1x16x5x128)
+    18  -                            view                         -> 1x1x5x64
+    19  -                            to                           -> 1x5x32
+    20  -                            float                        -> 1x16x5x64
+    21  -                            reshape                      -> 1x16x5x32x2
+    22  -                            view_as_complex              -> 1x16x5x32
+    23  -                            float                        -> 1x1x5x64
+    24  -                            reshape                      -> 1x1x5x32x2
+    25  -                            view_as_complex              -> 1x1x5x32
+    26  -                            unsqueeze                    -> 1x1x5x32
+    27  -                            to                           -> 1x1x5x32
+    28  -                            mul                          -> 1x16x5x32
+    29  -                            view_as_real                 -> 1x16x5x32x2
+    30  -                            flatten                      -> 1x16x5x64
+    31  -                            type_as                      -> 1x16x5x64
+    32  -                            mul                          -> 1x1x5x32
+    33  -                            view_as_real                 -> 1x1x5x32x2
+    34  -                            flatten                      -> 1x1x5x64
+    35  -                            type_as                      -> 1x1x5x64
+    36  -                            expand                       -> 1x16x5x64
+    37  -                            cat                          -> 1x16x5x192
+    38  -                            cat                          -> 1x16x5x192
+    39  -                            transpose                    -> 1x16x192x5
+    40  -                            matmul                       -> 1x16x5x5
+    41  -                            mul                          -> 1x16x5x5
+    42  -                            softmax                      -> 1x16x5x5
+    43  -                            to                           -> 1x16x5x5
+    44  -                            dropout                      -> 1x16x5x5
+    45  -                            matmul                       -> 1x16x5x128
+    46  -                            transpose                    -> 1x5x16x128
+    47  -                            contiguous                   -> 1x5x16x128
+    48  -                            reshape                      -> 1x5x2048
+    49  -                            contiguous                   -> 1x5x2048
+    50  o_proj                       linear                       -> 1x5x2048
+
+====================================================================================================
+2. IR: per-past-token tensors (nodes) the front end derived, and how each head reads them
+====================================================================================================
+   [j] marks a factor that depends on the token position (e.g. a RoPE rotation); it cannot be precomputed once.
+   kv_b_proj                       2048 per token   = W_kv_b_proj_0_0(128x512) @ kv_a_layernorm_nonlinear   [16 slices, 1 head(s) each]
+   kv_a_layernorm_nonlinear         512 per token   = (input)   [all heads share one copy]
+   kv_a_proj_with_mqa                64 per token   = W_kv_a_proj_with_mqa_0_0(64x2048) @ hidden_in   [all heads share one copy]
+   hidden_in                       2048 per token   = (input)   [all heads share one copy]
+   kv_a_proj_with_mqa_pos            64 per token   = P_kv_a_proj_with_mqa_pos_0[j](64x64) @ kv_a_proj_with_mqa   [all heads share one copy]
+   kv_b_proj_2                     2048 per token   = W_kv_b_proj_2_0_0(128x512) @ kv_a_layernorm_nonlinear   [16 slices, 1 head(s) each]
+   score(head h) = q_t0_h0(1x128) . kv_b_proj  +  q_t1_h0(1x64) . kv_a_proj_with_mqa_pos
+   value(head h) = kv_b_proj_2       softmax scale 0.0721688
+
+====================================================================================================
+3. CACHE CANDIDATES: every set of nodes, can it produce all scores and values? cost at 32768 tokens (one layer)
+====================================================================================================
+   roofline used for ranking: time = max(bytes / 2.71 TB/s, flops / 425 TFLOP/s)  (generic constants;
+   the tile search later uses THIS GPU's measured numbers)
+   35 valid, 28 invalid
+   rank  cached per token                                                  B/token  MB/step   GFLOP  time us
+      1  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa_pos(64)           1152     41.9    1.15    15.46  <= WINNER
+      2  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa(64)               1152     41.9    5.44    15.46
+      3  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa(64) + kv_a_pr     1280     46.1    1.15    17.00
+      4  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa_pos(64) + kv_     5248    174.1    0.74    64.15
+      5  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa_pos(64) + kv_     5248    174.1    0.74    64.15
+      6  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa(64) + kv_b_pr     5248    174.1    5.04    64.15
+      7  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa(64) + kv_b_pr     5248    174.1    5.04    64.15
+      8  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with     5248    176.2    1.15    64.92
+      9  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with     5248    176.2    5.44    64.92
+     10  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa(64) + kv_a_pr     5376    178.3    0.74    65.69
+     11  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa(64) + kv_a_pr     5376    178.3    0.74    65.69
+     12  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with     5376    180.4    1.15    66.47
+     13  kv_a_proj_with_mqa_pos(64) + kv_b_proj(2048) + kv_b_proj_2(2048)     8320    272.6    0.34   100.47
+     14  kv_a_proj_with_mqa(64) + kv_b_proj(2048) + kv_b_proj_2(2048)         8320    272.6    4.63   100.47
+     15  kv_a_proj_with_mqa(64) + kv_a_proj_with_mqa_pos(64) + kv_b_proj(     8448    276.8    0.34   102.02
+     16  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa_pos(64) + kv_     9344    306.2    0.34   112.84
+     17  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa(64) + kv_b_pr     9344    306.2    4.63   112.84
+     18  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with     9344    308.3    0.74   113.61
+     19  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with     9344    308.3    0.74   113.61
+     20  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with     9344    308.3    5.04   113.61
+     21  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with     9344    308.3    5.04   113.61
+     22  kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa(64) + kv_a_pr     9472    310.4    0.34   114.38
+     23  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with     9472    312.5    0.74   115.16
+     24  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with     9472    312.5    0.74   115.16
+     25  hidden_in(2048) + kv_a_proj_with_mqa_pos(64) + kv_b_proj(2048) +    12416    406.8    0.34   149.93
+     26  hidden_in(2048) + kv_a_proj_with_mqa(64) + kv_b_proj(2048) + kv_    12416    406.8    4.63   149.93
+     27  hidden_in(2048) + kv_a_proj_with_mqa(64) + kv_a_proj_with_mqa_po    12544    411.0    0.34   151.48
+     28  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with    13440    440.4    0.34   162.30
+     29  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with    13440    440.4    4.63   162.30
+     30  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_a_proj_with    13568    444.6    0.34   163.85
+     31  hidden_in(2048) + kv_b_proj(2048) + kv_b_proj_2(2048)               12288    402.9  142.07   334.07
+     32  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_b_proj(2048    13312    436.5  142.07   334.07
+     33  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_b_proj(2048     9216    304.3  142.48   335.02
+     34  hidden_in(2048) + kv_a_layernorm_nonlinear(512) + kv_b_proj_2(20     9216    304.3  142.48   335.02
+     35  hidden_in(2048) + kv_a_layernorm_nonlinear(512)                      5120    172.2  142.88   335.97
+   invalid sets (first 12), with what cannot be computed from them:
+     kv_b_proj                                                              -> cannot produce kv_a_proj_with_mqa_pos, kv_b_proj_2 (value)
+     kv_a_layernorm_nonlinear                                               -> cannot produce kv_a_proj_with_mqa_pos
+     kv_a_proj_with_mqa                                                     -> cannot produce kv_b_proj, kv_b_proj_2 (value)
+     hidden_in                                                              -> cannot produce kv_b_proj, kv_b_proj_2 (value)
+     kv_a_proj_with_mqa_pos                                                 -> cannot produce kv_b_proj, kv_b_proj_2 (value)
+     kv_b_proj_2                                                            -> cannot produce kv_b_proj, kv_a_proj_with_mqa_pos
+     kv_b_proj + kv_a_layernorm_nonlinear                                   -> cannot produce kv_a_proj_with_mqa_pos
+     kv_b_proj + kv_a_proj_with_mqa                                         -> cannot produce kv_b_proj_2 (value)
+     kv_b_proj + hidden_in                                                  -> cannot produce kv_b_proj_2 (value)
+     kv_b_proj + kv_a_proj_with_mqa_pos                                     -> cannot produce kv_b_proj_2 (value)
+     kv_b_proj + kv_b_proj_2                                                -> cannot produce kv_a_proj_with_mqa_pos
+     kv_a_layernorm_nonlinear + kv_b_proj_2                                 -> cannot produce kv_a_proj_with_mqa_pos
+   best plan that stores per-head keys/values: kv_a_proj_with_mqa_pos + kv_b_proj + kv_b_proj_2 = 8320 B/token, 7.2x the winner's 1152 B/token
+
+====================================================================================================
+4. REASSOCIATION: order of each score product (DP; any product that touches a [j] factor costs n times)
+====================================================================================================
+   score term 0, head 0: chosen  ((q_t0_h0 @ W_kv_b_proj_0_0) @ cache[j])
+       ((q_t0_h0 @ W_kv_b_proj_0_0) @ cache[j])                           33.7 MFLOP   <= chosen
+       (q_t0_h0 @ (W_kv_b_proj_0_0 @ cache[j]))                         4303.4 MFLOP
+   score term 1, head 0: chosen  (q_t1_h0 @ cache[j])
+       (q_t1_h0 @ cache[j])                                                4.2 MFLOP   <= chosen
+   for comparison, candidate 'kv_a_layernorm_nonlinear + kv_a_proj_with_mqa' has score term (q_t1_h0 @ (P_kv_a_proj_with_mqa_pos_0[j] @ cache[j])):
+       the [j] factor sits between the query and the cache, so nothing can be folded past it: 5.44 GFLOP vs 1.15 for the winner (same bytes -> loses the tie on flops)
+
+====================================================================================================
+5. LINEARITY: value = sum_j p_j * (chain @ cache[j]); token-independent factors move out of the sum
+====================================================================================================
+   value chain head 0: W_kv_b_proj_2_0_0(128x512) @ cache:kv_a_layernorm_nonlinear[j]
+   inside the sum :    4303.4 MFLOP  (apply W_kv_b_proj_2_0_0 to every past token)
+   hoisted out    :      33.7 MFLOP  (sum the 512-wide cache rows, apply W_kv_b_proj_2_0_0 once)
+
+====================================================================================================
+6. KERNEL SPEC
+====================================================================================================
+   - 1 head group(s) of 16: one cache tile load serves every head in a group
+   - value tile is the score tile 'kv_a_layernorm_nonlinear' already in registers: loaded once, used twice
+   query prep (once per step, outside the kernel): Q0 = 16x512 (token-independent prefix of score term 0), Q1 = 16x64 (token-independent prefix of score term 1)
+   kernel reads per token: kv_a_layernorm_nonlinear(512) + kv_a_proj_with_mqa_pos(64) values
+   output prep (once per step): W_kv_b_proj_2_0_0 applied to the 512-wide kernel output per head
+
+====================================================================================================
+7. GENERATED TRITON (key lines)
+====================================================================================================
+   q0 = tl.load(Q0 + offs_h[:, None] * W0 + d0[None, :], mask=hmask[:, None] & (d0[None, :] < W0), other=0.0)
+        ^ query rows for this program's heads (from the query prep)
+   q1 = tl.load(Q1 + offs_h[:, None] * W1 + d1[None, :], mask=hmask[:, None] & (d1[None, :] < W1), other=0.0)
+        ^ query rows for this program's heads (from the query prep)
+   c0 = tl.load(C0 + (g * n_tokens + offs_n[:, None]) * W0 + d0[None, :], mask=nmask[:, None] & (d0[None, :] < W0), other
+        ^ tile of cached part 0 for BLOCK_N past tokens (read from memory once)
+   c1 = tl.load(C1 + (g * n_tokens + offs_n[:, None]) * W1 + d1[None, :], mask=nmask[:, None] & (d1[None, :] < W1), other
+        ^ tile of cached part 1 for the same tokens
+   s = (tl.dot(q0, tl.trans(c0)) + tl.dot(q1, tl.trans(c1))) * sm_scale
+        ^ scores for every head of the group: tensor-core dots, one per cached part
+   m_new = tl.maximum(m_i, tl.max(s, 1))
+        ^ online softmax: running max
+   alpha = tl.exp(m_i - m_new)
+        ^ online softmax: rescale factor
+   p = tl.exp(s - m_new[:, None])
+        ^ online softmax: probabilities
+   acc = acc * alpha[:, None] + tl.dot(p.to(c0.dtype), c0)
+        ^ accumulate probabilities x values
+   tl.store(MidO + o_ptr, acc, mask=hmask[:, None])
+        ^ partial result of this split
+   out = tl.sum(o * wgt[:, None], 0) / tl.sum(l * wgt, 0)
+        ^ combine kernel: merge the splits with their log-sum-exp weights
+
+   (tiles are chosen next for this GPU: NVIDIA GeForce RTX 3050 Laptop GPU, 166 GB/s measured)
+verify: {'fp32_200': 0.0014037970110194, 'bf16_200': 0.0037410210019964726, 'fp32_2048': 0.001368786211693729, 'bf16_2048': 0.0025992618682289526} PASS
+speed n=4096: 65.0 us (runs [63.5, 66.4]); naive 349.6; library step 1099.1, core 363.3
+speed n=32768: 295.9 us (runs [308.7, 283.1]); naive 2701.8; library step 3440.6, core 2764.0
+deepseek_v2_lite: ok  (44.0 s) -> packages_auto\deepseek_v2_lite

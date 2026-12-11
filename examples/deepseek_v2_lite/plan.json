@@ -1,0 +1,332 @@
+{
+ "ir": {
+  "heads": 16,
+  "scale": 0.07216878364870322,
+  "softcap": null,
+  "sinks": false,
+  "score_terms": [
+   {
+    "node": "kv_b_proj",
+    "features": 128
+   },
+   {
+    "node": "kv_a_proj_with_mqa_pos",
+    "features": 64
+   }
+  ],
+  "value": {
+   "node": "kv_b_proj_2",
+   "features": 128
+  },
+  "notes": [],
+  "nodes": {
+   "kv_b_proj": {
+    "width": 2048,
+    "rows_per_head": 128,
+    "parent": "kv_a_layernorm_nonlinear",
+    "head_slices": 16,
+    "kind": "linear"
+   },
+   "kv_a_layernorm_nonlinear": {
+    "width": 512,
+    "rows_per_head": 512,
+    "parent": null,
+    "head_slices": 1,
+    "kind": "nonlinear"
+   },
+   "kv_a_proj_with_mqa": {
+    "width": 64,
+    "rows_per_head": 64,
+    "parent": "hidden_in",
+    "head_slices": 1,
+    "kind": "linear"
+   },
+   "hidden_in": {
+    "width": 2048,
+    "rows_per_head": 2048,
+    "parent": null,
+    "head_slices": 1,
+    "kind": "input"
+   },
+   "kv_a_proj_with_mqa_pos": {
+    "width": 64,
+    "rows_per_head": 64,
+    "parent": "kv_a_proj_with_mqa",
+    "head_slices": 1,
+    "kind": "per-token factor"
+   },
+   "kv_b_proj_2": {
+    "width": 2048,
+    "rows_per_head": 128,
+    "parent": "kv_a_layernorm_nonlinear",
+    "head_slices": 16,
+    "kind": "linear"
+   }
+  }
+ },
+ "plan": {
+  "cache": {
+   "kv_a_layernorm_nonlinear": 512,
+   "kv_a_proj_with_mqa_pos": 64
+  },
+  "cache_elems_per_token": 576,
+  "cache_bytes_per_token_bf16": 1152,
+  "score_chains_head0": [
+   "((q_t0_h0 @ W_kv_b_proj_0_0) @ cache[j])",
+   "(q_t1_h0 @ cache[j])"
+  ],
+  "value_factors_hoisted": 1,
+  "candidates": 35
+ },
+ "kernel": {
+  "shape": "uniform",
+  "notes": [
+   "1 head group(s) of 16: one cache tile load serves every head in a group",
+   "value tile is the score tile 'kv_a_layernorm_nonlinear' already in registers: loaded once, used twice"
+  ],
+  "sharing": {
+   "score_parts": [
+    {
+     "cache": "kv_a_layernorm_nonlinear",
+     "width": 512,
+     "heads_per_slice": 16
+    },
+    {
+     "cache": "kv_a_proj_with_mqa_pos",
+     "width": 64,
+     "heads_per_slice": 16
+    }
+   ],
+   "value": {
+    "cache": "kv_a_layernorm_nonlinear",
+    "width": 512,
+    "heads_per_slice": 16
+   }
+  },
+  "check_tiles": {
+   "fp32": {
+    "HB": 16,
+    "BLOCK_N": 16,
+    "SPLITS": 4,
+    "est_us": 2451.6256690472364,
+    "hbm_bytes": 75760640,
+    "smem_bytes": 91136,
+    "reg_bytes": 81920,
+    "num_warps": 2,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 320
+   },
+   "bf16": {
+    "HB": 16,
+    "BLOCK_N": 16,
+    "SPLITS": 32,
+    "est_us": 242.05734869206208,
+    "hbm_bytes": 39854080,
+    "smem_bytes": 37376,
+    "reg_bytes": 94208,
+    "num_warps": 8,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 92
+   }
+  },
+  "model_first_choice": {
+   "HB": 16,
+   "BLOCK_N": 16,
+   "SPLITS": 32,
+   "est_us": 242.05734869206208,
+   "hbm_bytes": 39854080,
+   "smem_bytes": 37376,
+   "reg_bytes": 94208,
+   "num_warps": 8,
+   "num_stages": 2,
+   "BLOCK_D": 0,
+   "HBR": 0,
+   "regs_per_thread": 92
+  },
+  "autotune_list": [
+   {
+    "HB": 16,
+    "BLOCK_N": 16,
+    "SPLITS": 32,
+    "est_us": 242.05734869206208,
+    "hbm_bytes": 39854080,
+    "smem_bytes": 37376,
+    "reg_bytes": 94208,
+    "num_warps": 8,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 92
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 16,
+    "SPLITS": 64,
+    "est_us": 254.73869270313298,
+    "hbm_bytes": 41959424,
+    "smem_bytes": 37376,
+    "reg_bytes": 94208,
+    "num_warps": 8,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 92
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 32,
+    "SPLITS": 16,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 38801408,
+    "smem_bytes": 93184,
+    "reg_bytes": 96256,
+    "num_warps": 8,
+    "num_stages": 3,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 94
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 32,
+    "SPLITS": 64,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 41959424,
+    "smem_bytes": 93184,
+    "reg_bytes": 96256,
+    "num_warps": 8,
+    "num_stages": 3,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 94
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 16,
+    "SPLITS": 16,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 38801408,
+    "smem_bytes": 55808,
+    "reg_bytes": 94208,
+    "num_warps": 8,
+    "num_stages": 3,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 92
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 16,
+    "SPLITS": 64,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 41959424,
+    "smem_bytes": 55808,
+    "reg_bytes": 94208,
+    "num_warps": 8,
+    "num_stages": 3,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 92
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 16,
+    "SPLITS": 32,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 39854080,
+    "smem_bytes": 37376,
+    "reg_bytes": 73728,
+    "num_warps": 4,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 144
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 16,
+    "SPLITS": 64,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 41959424,
+    "smem_bytes": 37376,
+    "reg_bytes": 73728,
+    "num_warps": 4,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 144
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 64,
+    "SPLITS": 16,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 38801408,
+    "smem_bytes": 94208,
+    "reg_bytes": 100352,
+    "num_warps": 8,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 98
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 64,
+    "SPLITS": 64,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 41959424,
+    "smem_bytes": 94208,
+    "reg_bytes": 100352,
+    "num_warps": 8,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 98
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 32,
+    "SPLITS": 16,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 38801408,
+    "smem_bytes": 56320,
+    "reg_bytes": 96256,
+    "num_warps": 8,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 94
+   },
+   {
+    "HB": 16,
+    "BLOCK_N": 32,
+    "SPLITS": 64,
+    "est_us": 302.03299284726387,
+    "hbm_bytes": 41959424,
+    "smem_bytes": 56320,
+    "reg_bytes": 96256,
+    "num_warps": 8,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 94
+   }
+  ],
+  "log": [
+   {
+    "use": "check_fp32",
+    "predicted_spills": true,
+    "real": {
+     "smem": 90112,
+     "regs": 255,
+     "spills": 244
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,957 @@
+{
+ "model": "configs_hub/deepseek_v2_lite.json",
+ "slug": "deepseek_v2_lite",
+ "transformers": "5.5.3",
+ "torch": "2.10.0+cu130",
+ "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+ "steps": {
+  "front_end": {
+   "seconds": 7.7,
+   "recorded_ops": 51,
+   "ir": {
+    "heads": 16,
+    "scale": 0.07216878364870322,
+    "softcap": null,
+    "sinks": false,
+    "score_terms": [
+     {
+      "node": "kv_b_proj",
+      "features": 128
+     },
+     {
+      "node": "kv_a_proj_with_mqa_pos",
+      "features": 64
+     }
+    ],
+    "value": {
+     "node": "kv_b_proj_2",
+     "features": 128
+    },
+    "notes": [],
+    "nodes": {
+     "kv_b_proj": {
+      "width": 2048,
+      "rows_per_head": 128,
+      "parent": "kv_a_layernorm_nonlinear",
+      "head_slices": 16,
+      "kind": "linear"
+     },
+     "kv_a_layernorm_nonlinear": {
+      "width": 512,
+      "rows_per_head": 512,
+      "parent": null,
+      "head_slices": 1,
+      "kind": "nonlinear"
+     },
+     "kv_a_proj_with_mqa": {
+      "width": 64,
+      "rows_per_head": 64,
+      "parent": "hidden_in",
+      "head_slices": 1,
+      "kind": "linear"
+     },
+     "hidden_in": {
+      "width": 2048,
+      "rows_per_head": 2048,
+      "parent": null,
+      "head_slices": 1,
+      "kind": "input"
+     },
+     "kv_a_proj_with_mqa_pos": {
+      "width": 64,
+      "rows_per_head": 64,
+      "parent": "kv_a_proj_with_mqa",
+      "head_slices": 1,
+      "kind": "per-token factor"
+     },
+     "kv_b_proj_2": {
+      "width": 2048,
+      "rows_per_head": 128,
+      "parent": "kv_a_layernorm_nonlinear",
+      "head_slices": 16,
+      "kind": "linear"
+     }
+    }
+   }
+  },
+  "plan": {
+   "cache": {
+    "kv_a_layernorm_nonlinear": 512,
+    "kv_a_proj_with_mqa_pos": 64
+   },
+   "cache_elems_per_token": 576,
+   "cache_bytes_per_token_bf16": 1152,
+   "score_chains_head0": [
+    "((q_t0_h0 @ W_kv_b_proj_0_0) @ cache[j])",
+    "(q_t1_h0 @ cache[j])"
+   ],
+   "value_factors_hoisted": 1,
+   "candidates": 35
+  },
+  "kernel": {
+   "shape": "uniform",
+   "notes": [
+    "1 head group(s) of 16: one cache tile load serves every head in a group",
+    "value tile is the score tile 'kv_a_layernorm_nonlinear' already in registers: loaded once, used twice"
+   ],
+   "sharing": {
+    "score_parts": [
+     {
+      "cache": "kv_a_layernorm_nonlinear",
+      "width": 512,
+      "heads_per_slice": 16
+     },
+     {
+      "cache": "kv_a_proj_with_mqa_pos",
+      "width": 64,
+      "heads_per_slice": 16
+     }
+    ],
+    "value": {
+     "cache": "kv_a_layernorm_nonlinear",
+     "width": 512,
+     "heads_per_slice": 16
+    }
+   },
+   "check_tiles": {
+    "fp32": {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 4,
+     "est_us": 2451.6256690472364,
+     "hbm_bytes": 75760640,
+     "smem_bytes": 91136,
+     "reg_bytes": 81920,
+     "num_warps": 2,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 320
+    },
+    "bf16": {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 32,
+     "est_us": 242.05734869206208,
+     "hbm_bytes": 39854080,
+     "smem_bytes": 37376,
+     "reg_bytes": 94208,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 92
+    }
+   },
+   "model_first_choice": {
+    "HB": 16,
+    "BLOCK_N": 16,
+    "SPLITS": 32,
+    "est_us": 242.05734869206208,
+    "hbm_bytes": 39854080,
+    "smem_bytes": 37376,
+    "reg_bytes": 94208,
+    "num_warps": 8,
+    "num_stages": 2,
+    "BLOCK_D": 0,
+    "HBR": 0,
+    "regs_per_thread": 92
+   },
+   "autotune_list": [
+    {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 32,
+     "est_us": 242.05734869206208,
+     "hbm_bytes": 39854080,
+     "smem_bytes": 37376,
+     "reg_bytes": 94208,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 92
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 64,
+     "est_us": 254.73869270313298,
+     "hbm_bytes": 41959424,
+     "smem_bytes": 37376,
+     "reg_bytes": 94208,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 92
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 32,
+     "SPLITS": 16,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 38801408,
+     "smem_bytes": 93184,
+     "reg_bytes": 96256,
+     "num_warps": 8,
+     "num_stages": 3,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 94
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 32,
+     "SPLITS": 64,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 41959424,
+     "smem_bytes": 93184,
+     "reg_bytes": 96256,
+     "num_warps": 8,
+     "num_stages": 3,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 94
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 16,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 38801408,
+     "smem_bytes": 55808,
+     "reg_bytes": 94208,
+     "num_warps": 8,
+     "num_stages": 3,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 92
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 64,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 41959424,
+     "smem_bytes": 55808,
+     "reg_bytes": 94208,
+     "num_warps": 8,
+     "num_stages": 3,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 92
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 32,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 39854080,
+     "smem_bytes": 37376,
+     "reg_bytes": 73728,
+     "num_warps": 4,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 144
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 64,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 41959424,
+     "smem_bytes": 37376,
+     "reg_bytes": 73728,
+     "num_warps": 4,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 144
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 64,
+     "SPLITS": 16,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 38801408,
+     "smem_bytes": 94208,
+     "reg_bytes": 100352,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 98
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 64,
+     "SPLITS": 64,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 41959424,
+     "smem_bytes": 94208,
+     "reg_bytes": 100352,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 98
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 32,
+     "SPLITS": 16,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 38801408,
+     "smem_bytes": 56320,
+     "reg_bytes": 96256,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 94
+    },
+    {
+     "HB": 16,
+     "BLOCK_N": 32,
+     "SPLITS": 64,
+     "est_us": 302.03299284726387,
+     "hbm_bytes": 41959424,
+     "smem_bytes": 56320,
+     "reg_bytes": 96256,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0,
+     "HBR": 0,
+     "regs_per_thread": 94
+    }
+   ],
+   "log": [
+    {
+     "use": "check_fp32",
+     "predicted_spills": true,
+     "real": {
+      "smem": 90112,
+      "regs": 255,
+      "spills": 244
+     }
+    }
+   ]
+  },
+  "verify": {
+   "rel_error": {
+    "fp32_200": 0.0014037970110194,
+    "bf16_200": 0.0037410210019964726,
+    "fp32_2048": 0.001368786211693729,
+    "bf16_2048": 0.0025992618682289526
+   },
+   "thresholds": {
+    "fp32": 0.005,
+    "bf16": 0.02
+   },
+   "correct": true,
+   "against": "transformers.models.deepseek_v2.modeling_deepseek_v2.DeepseekV2Attention forward (eager), attention output before the output projection"
+  },
+  "speed": {
+   "4096": {
+    "n": 4096,
+    "note": null,
+    "oom_errors": [],
+    "generated_us_median": 65.0,
+    "generated_us_runs": [
+     63.5,
+     66.4
+    ],
+    "generated_us_spread": [
+     62.9,
+     96.8
+    ],
+    "tiles": {
+     "HB": 16,
+     "BLOCK_N": 32,
+     "SPLITS": 16,
+     "num_warps": 8,
+     "num_stages": 3,
+     "BLOCK_D": 0
+    },
+    "model_first_choice": {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 32,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0
+    },
+    "first_choice_is_winner": false,
+    "kernel_MB_read": 4.7,
+    "cache_MB_stored": 4.7,
+    "naive_us_median": 349.6,
+    "naive_cache_MB": 41.9,
+    "library_us_median": 1099.1,
+    "library_us_spread": [
+     1078.3,
+     1164.0
+    ],
+    "library_core_us_median": 363.3,
+    "library_core_us_spread": [
+     347.1,
+     385.5
+    ],
+    "library_cache_MB": 41.9,
+    "autotune": [
+     [
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 32,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 30.3,
+       "measured_us": 84.0
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 31.8,
+       "measured_us": 101.8
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 62.9
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 110.5
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 109.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 110.1
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 32,
+       "num_warps": 4,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 89.1
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 4,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 100.9
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 64,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 66.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 64,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 118.8
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 68.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 93.2
+      }
+     ],
+     [
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 32,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 30.3,
+       "measured_us": 82.9
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 31.8,
+       "measured_us": 133.1
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 64.9
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 92.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 80.7
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 113.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 32,
+       "num_warps": 4,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 99.3
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 4,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 87.0
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 64,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 66.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 64,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 122.8
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 67.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 37.8,
+       "measured_us": 92.2
+      }
+     ]
+    ],
+    "speedup_vs_naive": 5.38,
+    "speedup_vs_library_step": 16.91,
+    "speedup_vs_library_core": 5.59
+   },
+   "32768": {
+    "n": 32768,
+    "note": null,
+    "oom_errors": [],
+    "generated_us_median": 295.9,
+    "generated_us_runs": [
+     308.7,
+     283.1
+    ],
+    "generated_us_spread": [
+     280.6,
+     312.3
+    ],
+    "tiles": {
+     "HB": 16,
+     "BLOCK_N": 64,
+     "SPLITS": 16,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0
+    },
+    "model_first_choice": {
+     "HB": 16,
+     "BLOCK_N": 16,
+     "SPLITS": 32,
+     "num_warps": 8,
+     "num_stages": 2,
+     "BLOCK_D": 0
+    },
+    "first_choice_is_winner": false,
+    "kernel_MB_read": 37.7,
+    "cache_MB_stored": 37.7,
+    "naive_us_median": 2701.8,
+    "naive_cache_MB": 335.5,
+    "library_us_median": 3440.6,
+    "library_us_spread": [
+     3302.4,
+     3700.7
+    ],
+    "library_core_us_median": 2764.0,
+    "library_core_us_spread": [
+     2749.4,
+     2783.2
+    ],
+    "library_cache_MB": 335.5,
+    "autotune": [
+     [
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 32,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 242.1,
+       "measured_us": 470.0
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 254.7,
+       "measured_us": 533.5
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 323.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 362.5
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 469.0
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 532.0
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 32,
+       "num_warps": 4,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 318.4
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 4,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 343.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 64,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 307.2
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 64,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 319.4
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 354.2
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 391.2
+      }
+     ],
+     [
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 32,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 242.1,
+       "measured_us": 456.7
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 254.7,
+       "measured_us": 487.9
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 322.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 352.3
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 485.4
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 3,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 530.3
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 32,
+       "num_warps": 4,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 330.2
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 16,
+       "SPLITS": 64,
+       "num_warps": 4,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 348.6
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 64,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 283.1
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 64,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 313.3
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 16,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 365.5
+      },
+      {
+       "HB": 16,
+       "BLOCK_N": 32,
+       "SPLITS": 64,
+       "num_warps": 8,
+       "num_stages": 2,
+       "BLOCK_D": 0,
+       "predicted_us": 302.0,
+       "measured_us": 397.6
+      }
+     ]
+    ],
+    "speedup_vs_naive": 9.13,
+    "speedup_vs_library_step": 11.63,
+    "speedup_vs_library_core": 9.34
+   }
+  }
+ },
+ "config_source": "huggingface.co/deepseek-ai/DeepSeek-V2-Lite config.json @ 604d5664dddd88a0433dbae533b7fe9472482de0",
+ "revision": null,
+ "model_type": "deepseek_v2",
+ "layer": 0,
+ "module": "transformers.models.deepseek_v2.modeling_deepseek_v2.DeepseekV2Attention",
+ "library_attention_implementation": "sdpa",
+ "status": "ok",
+ "seconds": 44.0
+}

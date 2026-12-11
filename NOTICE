@@ -1,0 +1,15 @@
+bytes-first-compiler
+Copyright 2026 The bytes-first-compiler authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes third-party software:
+
+third_party/vllm/triton_decode_attention.py
+  From the vLLM project, https://github.com/vllm-project/vllm, tag v0.35.0,
+  file vllm/v1/attention/ops/triton_decode_attention.py, unmodified.
+  Copyright contributors to the vLLM project; Copyright 2023-2024 SGLang Team;
+  adapted from LightLLM (https://github.com/ModelTC/lightllm).
+  Licensed under the Apache License, Version 2.0 (third_party/vllm/LICENSE).
+  Used only by the comparison benchmarks (benchmarks/vllm_compare.py, bench_scale.py, layer_compare.py).
+  See third_party/vllm/README.md for the import stubs used to run it outside vLLM.

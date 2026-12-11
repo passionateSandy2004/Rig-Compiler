@@ -1,0 +1,12 @@
+{
+ "_about": "Models the compiler was tested on. `aiec fetch` downloads ONLY each repo's config.json at the pinned revision (no weights, no code, no token) into configs_hub/<slug>.json. Config files are not shipped here: each is covered by its model's own licence.",
+ "models": {
+  "deepseek_v2_lite": {"repo": "deepseek-ai/DeepSeek-V2-Lite", "revision": "604d5664dddd88a0433dbae533b7fe9472482de0", "layer": 0},
+  "qwen2_5_0_5b": {"repo": "Qwen/Qwen2.5-0.5B", "revision": "060db6499f32faf8b98477b0a26969ef7d8b9987", "layer": 0},
+  "qwen3_0_6b": {"repo": "Qwen/Qwen3-0.6B", "revision": "c1899de289a04d12100db370d81485cdf75e47ca", "layer": 0},
+  "olmo2_1b": {"repo": "allenai/OLMo-2-0425-1B", "revision": "a1847dff35000b4271fa70afc5db10fd29fedbdf", "layer": 0},
+  "gemma2_2b": {"repo": "unsloth/gemma-2-2b", "revision": "25319945f7fd83b8b903e12081777b7eef2ba993", "layer": 1,
+                "note": "Third-party mirror of Google's gemma-2-2b config (Google's own repo is gated). Subject to Google's Gemma Terms of Use."},
+  "gpt_oss_20b": {"repo": "openai/gpt-oss-20b", "revision": "6cee5e81ee83917806bbde320786a8fb61efebee", "layer": 1}
+ }
+}
